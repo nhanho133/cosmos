@@ -210,6 +210,15 @@ def split_caption(text):
     return [cap.strip() for cap in re.split(r'\n|</s>|[.]', text) if cap.strip()]
 
 
+def caption_field(text, key):
+    value = text.get(key, [])
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    if value is None:
+        return []
+    return split_caption(str(value)) or [str(value).strip()]
+
+
 def sample_dict(text, k=3, tokenizer=None, sampling_mode='random'):
     '''
     :param text: Should be dict, each containing a list
@@ -223,23 +232,23 @@ def sample_dict(text, k=3, tokenizer=None, sampling_mode='random'):
 
     if sampling_mode == 'raw':
         assert k == 1
-        captions_list = text['raw_caption']
+        captions_list = caption_field(text, 'raw_caption')
     elif sampling_mode == 'raw_pixelprose':
         sampled_sentences = [text['original_caption']]
     elif sampling_mode == 'random':
-        captions_list = text['raw_caption'] + text['shortIB_captions'] + text['shortSV_captions'] + text['shortLLA_captions'] + \
-                               text['longIB_captions'] + text['longSV_captions'] + text['longLLA_captions']
+        captions_list = caption_field(text, 'raw_caption') + caption_field(text, 'shortIB_captions') + caption_field(text, 'shortSV_captions') + caption_field(text, 'shortLLA_captions') + \
+                               caption_field(text, 'longIB_captions') + caption_field(text, 'longSV_captions') + caption_field(text, 'longLLA_captions')
     elif sampling_mode == 'random_pixelprose':
         captions_list = [text['original_caption']] + split_caption(text=text['caption'])
     elif sampling_mode == 'short':
-        captions_list = text['raw_caption'] + text['shortIB_captions'] + text['shortSV_captions'] + text['shortLLA_captions']
+        captions_list = caption_field(text, 'raw_caption') + caption_field(text, 'shortIB_captions') + caption_field(text, 'shortSV_captions') + caption_field(text, 'shortLLA_captions')
     elif sampling_mode == 'long':
-        captions_list = text['longIB_captions'] + text['longSV_captions'] + text['longLLA_captions']
+        captions_list = caption_field(text, 'longIB_captions') + caption_field(text, 'longSV_captions') + caption_field(text, 'longLLA_captions')
     elif sampling_mode == 'textcrop':
         assert k >= 2
-        captions_list = text['raw_caption'] + \
-                            text['shortIB_captions'] + text['shortSV_captions'] + text['shortLLA_captions'] + \
-                            text['longIB_captions'] + text['longSV_captions'] + text['longLLA_captions']
+        captions_list = caption_field(text, 'raw_caption') + \
+                            caption_field(text, 'shortIB_captions') + caption_field(text, 'shortSV_captions') + caption_field(text, 'shortLLA_captions') + \
+                            caption_field(text, 'longIB_captions') + caption_field(text, 'longSV_captions') + caption_field(text, 'longLLA_captions')
         global_nums = [random.randint(1, 5) for _ in range(2) ] # choose the number of sentences (1~5) for 2 global captions
         global_captions = ['. '.join(random_sample_from_list(captions_list, num)) for num in global_nums]
         local_captions = random_sample_from_list(captions_list, k-2)
@@ -291,6 +300,8 @@ def group_by_keys_nothrow(data, keys=base_plus_ext, lcase=True, suffixes=None, h
     current_sample = None
     for filesample in data:
         assert isinstance(filesample, dict)
+        if "fname" not in filesample or "data" not in filesample:
+            continue
         fname, value = filesample["fname"], filesample["data"]
         prefix, suffix = keys(fname)
         if prefix is None:
@@ -930,11 +941,15 @@ def get_data(args, preprocess_fns, epoch=0, tokenizer=None):
             args, preprocess_val, tokenizer=tokenizer, root_dir=os.path.join(args.data_root_dir, 'flickr30k-images'))
     elif args.val_data == 'classification':
         # data["imagenet-val"] = get_imagenet(args, preprocess_fns, "val")
-        dataset_names = ["sun397"] # ["food101", "cifar10", "cifar100", "sun397", "stanford_car", "aircraft", "dtd", "pets", "caltech101", "flowers"]
+        dataset_names = os.environ.get("COSMOS_CLASSIFICATION_DATASETS", "sun397").split(",")
+        dataset_names = [name.strip() for name in dataset_names if name.strip()]
+        max_eval_samples = int(os.environ.get("COSMOS_MAX_EVAL_SAMPLES", "0"))
         for name in dataset_names:
             dataset_module = module_dict[name]
             
             dataset = dataset_module.get_loader_test(preprocess_val, batch_size=None, num_workers=None, seed=3072)[0] 
+            if max_eval_samples > 0:
+                dataset = torch.utils.data.Subset(dataset, range(min(max_eval_samples, len(dataset))))
             data[name] = torch.utils.data.DataLoader(
                 dataset,
                 batch_size=args.batch_size,

@@ -422,42 +422,26 @@ def zeroshot_evaluate_retrieval(model, ema_model, key1, key2, data, epoch, args,
     autocast = get_autocast(args.precision)
     input_dtype = get_input_dtype(args.precision)
 
-    # MSCOCO retrieval
-    txt_data, img_data, img2txt_dict, txt2img_dict = data['val_coco']
-    txt_loader, img_loader = txt_data.dataloader, img_data.dataloader
-    if model is not None:
-        metrics = retrieval_on_split('', model, txt_loader, img_loader, img2txt_dict, txt2img_dict,
-                                    args, epoch, {}, device, input_dtype, autocast)
-        logging.info(
-            f"Zeroshot Eval COCO {key1}: "
-            + "\t".join([f"{k}: {round(v, 4):.4f}" for k, v in metrics.items()])
-        )
-    if ema_model is not None:
-        metrics = retrieval_on_split('', ema_model, txt_loader, img_loader, img2txt_dict, txt2img_dict,
-                                    args, epoch, {}, device, input_dtype, autocast)
-        logging.info(
-            f"Zeroshot Eval COCO {key2}: "
-            + "\t".join([f"{k}: {round(v, 4):.4f}" for k, v in metrics.items()])
-        )
+    for data_key, dataset_name in (('val_coco', 'COCO'), ('val_flickr', 'Flickr')):
+        if data_key not in data:
+            continue
 
-
-    # Flickr30k retrieval
-    txt_data, img_data, img2txt_dict, txt2img_dict = data['val_flickr']
-    txt_loader, img_loader = txt_data.dataloader, img_data.dataloader
-    if model is not None:
-        metrics = retrieval_on_split('', model, txt_loader, img_loader, img2txt_dict, txt2img_dict,
-                                    args, epoch, {}, device, input_dtype, autocast)
-        logging.info(
-            f"Zeroshot Eval Flickr {key1}: "
-            + "\t".join([f"{k}: {round(v, 4):.4f}" for k, v in metrics.items()])
-        )
-    if ema_model is not None:
-        metrics = retrieval_on_split('', ema_model, txt_loader, img_loader, img2txt_dict, txt2img_dict,
-                                    args, epoch, {}, device, input_dtype, autocast)
-        logging.info(
-            f"Zeroshot Eval Flickr {key2}: "
-            + "\t".join([f"{k}: {round(v, 4):.4f}" for k, v in metrics.items()])
-        )
+        txt_data, img_data, img2txt_dict, txt2img_dict = data[data_key]
+        txt_loader, img_loader = txt_data.dataloader, img_data.dataloader
+        if model is not None:
+            metrics = retrieval_on_split('', model, txt_loader, img_loader, img2txt_dict, txt2img_dict,
+                                        args, epoch, {}, device, input_dtype, autocast)
+            logging.info(
+                f"Zeroshot Eval {dataset_name} {key1}: "
+                + "\t".join([f"{k}: {round(v, 4):.4f}" for k, v in metrics.items()])
+            )
+        if ema_model is not None:
+            metrics = retrieval_on_split('', ema_model, txt_loader, img_loader, img2txt_dict, txt2img_dict,
+                                        args, epoch, {}, device, input_dtype, autocast)
+            logging.info(
+                f"Zeroshot Eval {dataset_name} {key2}: "
+                + "\t".join([f"{k}: {round(v, 4):.4f}" for k, v in metrics.items()])
+            )
 
 
 def zeroshot_evaluate_classification(model, ema_model, key1, key2, data, epoch, args, tokenizer=None): # referring to ALIP repo

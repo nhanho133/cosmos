@@ -521,7 +521,7 @@ def main(args):
             from open_clip.utils import convert_int8_model_to_inference_mode
             convert_int8_model_to_inference_mode(student)
         # Evaluate.
-        if args.val_data == 'retrieval':
+        if args.val_data in ('retrieval', 'coco', 'flickr'):
             if args.pretrained in ['laion400m_e32', 'datacomp_xl_s13b_b90k', 'laion2b_s34b_b88k', 'laion400m_e32', 'datacomp_xl_s13b_b90k', 'laion2b_s34b_b79k']:
                 zeroshot_evaluate_retrieval(student, None, 'openclip', '', data, start_epoch, args, tokenizer=tokenizer)
             else:

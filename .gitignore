@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+
+cosmos_env/
+logs/
+src/pretrained/
+src/datasets/
+datasets/classification/
+datasets/downloads/
+datasets/pretrain/
+datasets/retrieval/

@@ -12,9 +12,8 @@ except KeyError:
     rank = 0
     world_size = 1
 
-# torchvision.datasets will automatically download the datasets
-# Set your directory to classification dataset.
-dataset_root = "/your/directory/to/classification/dataset" 
+# torchvision.datasets will automatically download classification datasets here.
+dataset_root = os.environ.get("COSMOS_DATASET_ROOT", "./datasets/classification")
 
 def worker_init_fn(worker_id, num_workers, rank, seed):
     # The seed of each worker equals to
